@@ -1,0 +1,8 @@
+# Local deployment template. Start with compose.yaml and this file only.
+services:
+  api:
+    environment: {ALTER_ENV: production}
+  worker:
+    environment: {ALTER_ENV: production}
+  scheduler:
+    environment: {ALTER_ENV: production}

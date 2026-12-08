@@ -1,0 +1,9 @@
+{
+  "name": "ALTER",
+  "dockerComposeFile": ["../compose.yaml", "../compose.dev.yaml"],
+  "service": "dev",
+  "runServices": ["dev"],
+  "workspaceFolder": "/workspace",
+  "remoteUser": "node",
+  "shutdownAction": "none"
+}

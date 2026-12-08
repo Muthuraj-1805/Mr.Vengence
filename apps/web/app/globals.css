@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #0b0a0c;
+  --foreground: #f4f0f1;
+  --card: #151216;
+  --card-foreground: #f4f0f1;
+  --border: #33292e;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-border: var(--border);
+}
+
+body {
+  font-family: "Geist", "Segoe UI", sans-serif;
+}
+
+.alter-field {
+  @apply grid gap-1.5 text-sm font-medium text-zinc-200;
+}
+
+.alter-field :is(input, select, textarea) {
+  @apply min-w-0 rounded border border-zinc-700 bg-zinc-950 p-2 text-zinc-100 focus-visible:outline-2 focus-visible:outline-rose-400;
+}
+
+.alter-button {
+  @apply rounded border border-rose-800 bg-rose-950 px-3 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-900 focus-visible:outline-2 focus-visible:outline-rose-400 disabled:opacity-50;
+}
+
+.alter-panel {
+  @apply rounded border border-zinc-800 bg-zinc-950 p-5 text-zinc-100;
+}
+
+html[data-theme="contrast"] .alter-panel {
+  @apply border-zinc-500 bg-black;
+}

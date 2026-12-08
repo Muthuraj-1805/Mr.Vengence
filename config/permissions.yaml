@@ -1,0 +1,4 @@
+# Future configuration. Phase 0 does not load this file.
+default: deny
+scoped_grants_required: true
+high_risk_human_approval: true

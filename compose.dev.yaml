@@ -1,0 +1,77 @@
+services:
+  dev:
+    container_name: alter-dev
+    image: alter-dev:phase0
+    build:
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+    working_dir: /workspace
+    command: [sleep, infinity]
+    profiles: [development]
+    tty: true
+    stdin_open: true
+    restart: unless-stopped
+    mem_limit: 1536m
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - .:/workspace
+      - claude:/home/node/.claude
+      - uv-cache:/home/node/.cache/uv
+      - pnpm-cache:/home/node/.local/share/pnpm/store
+  api:
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --reload, --reload-dir, /app/app, --no-access-log]
+    environment:
+      WATCHFILES_FORCE_POLLING: 'true'
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./backend/migrations:/app/migrations:ro
+      - ./backend/tests:/app/tests:ro
+  web:
+    image: alter-web-dev:phase0
+    build:
+      target: development
+    command: [sh, -ec, 'pnpm install --offline --frozen-lockfile && exec pnpm exec next dev --webpack --hostname 0.0.0.0']
+    environment:
+      WATCHPACK_POLLING: 'true'
+      CI: 'true'
+    volumes:
+      - ./apps/web/next.config.ts:/workspace/apps/web/next.config.ts:ro
+      - ./apps/web/postcss.config.mjs:/workspace/apps/web/postcss.config.mjs:ro
+      - ./apps/web/app:/workspace/apps/web/app:ro
+      - ./apps/web/components:/workspace/apps/web/components:ro
+      - ./apps/web/lib:/workspace/apps/web/lib:ro
+      - ./apps/web/tests:/workspace/apps/web/tests:ro
+      - web-deps:/workspace/apps/web/node_modules
+  ollama:
+    image: ollama/ollama:0.13.5
+    profiles: [local-ai]
+    volumes: [ollama-models:/root/.ollama]
+    mem_limit: 3g
+  voice:
+    image: busybox:1.37.0
+    profiles: [voice]
+    command: [sh, -c, 'echo "Voice is reserved for Phase 9" >&2; exit 1']
+    network_mode: none
+    user: '65534'
+    volumes: [voice-models:/models:ro]
+  e2e:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+      target: e2e
+    profiles: [testing]
+    environment:
+      PLAYWRIGHT_BASE_URL: http://web:3000
+    depends_on:
+      web: {condition: service_healthy}
+    ipc: private
+    shm_size: 256m
+    mem_limit: 1536m
+volumes:
+  claude:
+  uv-cache:
+  pnpm-cache:
+  web-deps:
+  ollama-models:
+  embedding-models:
+  voice-models:

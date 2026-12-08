@@ -1,0 +1,3 @@
+# Future configuration. Phase 0 does not load this file.
+enabled: false
+providers: [anthropic, openai, ollama]

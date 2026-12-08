@@ -1,0 +1,122 @@
+name: alter
+x-python: &python
+  image: alter-backend:phase0
+  build:
+    context: .
+    dockerfile: docker/backend/Dockerfile
+  environment:
+    ALTER_ENV: ${ALTER_ENV:-development}
+    ALTER_VERSION: ${ALTER_VERSION:-0.1.0}
+    ALTER_LOG_LEVEL: ${ALTER_LOG_LEVEL:-INFO}
+    POSTGRES_DB: ${POSTGRES_DB:-alter}
+    POSTGRES_USER: ${POSTGRES_USER:-alter}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/bootstrap.ps1}
+    REDIS_URL: redis://redis:6379/0
+    ALTER_WEB_ORIGIN: ${ALTER_WEB_ORIGIN:-http://127.0.0.1:3000}
+  restart: unless-stopped
+  mem_limit: 512m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-alter}
+      POSTGRES_USER: ${POSTGRES_USER:-alter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/bootstrap.ps1}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    restart: unless-stopped
+    mem_limit: 768m
+    networks: [storage]
+  redis:
+    image: redis:7.4.2-alpine
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [redis:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 256m
+    networks: [storage]
+  api:
+    <<: *python
+    environment:
+      ALTER_ENV: ${ALTER_ENV:-development}
+      ALTER_VERSION: ${ALTER_VERSION:-0.1.0}
+      ALTER_LOG_LEVEL: ${ALTER_LOG_LEVEL:-INFO}
+      POSTGRES_DB: ${POSTGRES_DB:-alter}
+      POSTGRES_USER: ${POSTGRES_USER:-alter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/bootstrap.ps1}
+      REDIS_URL: redis://redis:6379/0
+      ALTER_WEB_ORIGIN: ${ALTER_WEB_ORIGIN:-http://127.0.0.1:3000}
+      ALTER_BOOTSTRAP_SECRET: ${ALTER_BOOTSTRAP_SECRET:-}
+      ALTER_SECURE_COOKIES: ${ALTER_SECURE_COOKIES:-false}
+      ALTER_SESSION_HOURS: ${ALTER_SESSION_HOURS:-24}
+      ALTER_ARGON_MEMORY: ${ALTER_ARGON_MEMORY:-65536}
+      ALTER_ARGON_TIME: ${ALTER_ARGON_TIME:-3}
+      ALTER_ARGON_PARALLELISM: ${ALTER_ARGON_PARALLELISM:-2}
+      ALTER_LOGIN_ATTEMPTS: ${ALTER_LOGIN_ATTEMPTS:-8}
+      ALTER_RATE_SECONDS: ${ALTER_RATE_SECONDS:-60}
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --no-access-log]
+    ports: ['127.0.0.1:8000:8000']
+    networks: [default, storage]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 25
+  worker:
+    <<: *python
+    command: [celery, -A, app.workers.celery_app, worker, --loglevel=INFO, --concurrency=2, --without-gossip, --without-mingle]
+    networks: [storage]
+    healthcheck:
+      test: [CMD-SHELL, 'celery -A app.workers.celery_app inspect ping --destination celery@$$HOSTNAME --timeout 4']
+      interval: 15s
+      timeout: 8s
+      retries: 6
+  scheduler:
+    <<: *python
+    command: [celery, -A, app.workers.celery_app, beat, --loglevel=INFO, --schedule=/tmp/alter-beat]
+    networks: [storage]
+    healthcheck:
+      test: [CMD, python, -c, "from pathlib import Path; assert b'beat' in Path('/proc/1/cmdline').read_bytes(); assert list(Path('/tmp').glob('alter-beat*'))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  web:
+    image: alter-web:phase0
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+      target: runtime
+    environment:
+      ALTER_API_URL: http://api:8000
+      ALTER_WEB_ORIGIN: ${ALTER_WEB_ORIGIN:-http://127.0.0.1:3000}
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+    restart: unless-stopped
+    mem_limit: 1536m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+networks:
+  storage:
+    internal: true
+volumes:
+  postgres:
+  redis:
