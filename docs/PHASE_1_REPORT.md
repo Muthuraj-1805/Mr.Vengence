@@ -1,5 +1,7 @@
 # Phase 1 report
 
+Phase 1 is complete. The local development stack is running and is ready for the owner to complete first-run setup.
+
 ## Baseline
 
 All seven Phase 0 services were running. API, web, PostgreSQL, Redis, worker and scheduler were healthy. Alembic reported `0001_pgvector`, PostgreSQL reported pgvector 0.8.1, Redis returned PONG and the developer container reported Claude Code 2.1.336. The existing Docker scripts passed five pytest cases, three Vitest cases, one Playwright case, Ruff, ESLint, TypeScript and Prettier.
@@ -11,7 +13,7 @@ All seven Phase 0 services were running. API, web, PostgreSQL, Redis, worker and
 - [x] Add setup, authentication, sessions, recovery, profile, settings and audit APIs.
 - [x] Implement protected navigation, dashboard, security centre and activity.
 - [x] Verify migration cycles and backup restoration in isolated infrastructure.
-- [ ] Run tests and lint, confirm live health and update documentation.
+- [x] Run tests and lint, confirm live health and update documentation.
 
 Use a database constraint for the single-owner invariant. Store opaque session token digests in PostgreSQL and apply absolute and idle expiration. Require an exact browser origin and a session-bound CSRF value for authenticated mutations. Keep public monitoring on the existing system endpoints and send credentials only through the same-origin application gateway.
 
@@ -30,6 +32,32 @@ Use a database constraint for the single-owner invariant. Store opaque session t
 
 The five database models are `owners`, `owner_profiles`, `auth_sessions`, `application_settings` and `audit_logs`. The Phase 1 revision follows `0001_pgvector`. See the endpoint inventory and setup and recovery instructions. [API](API.md) · [Authentication](AUTHENTICATION.md) · [Sessions](SESSION_MANAGEMENT.md)
 
+```text
+backend/app/
+  api/v1/owner.py
+  models/owner.py
+  schemas/owner.py
+  security/{audit,credentials,recovery}.py
+backend/migrations/versions/0002_owner_auth.py
+backend/tests/security/test_owner.py
+apps/web/
+  app/(owner)/{layout,page}.tsx
+  app/(owner)/{activity,identity,security,settings}/page.tsx
+  app/(owner)/security/sessions/page.tsx
+  app/{login,setup}/page.tsx
+  app/api/owner/[...path]/route.ts
+  components/shared/{auth-form,owner-workspace}.tsx
+  lib/owner-api.ts
+  tests/owner.test.tsx
+tests/e2e/dashboard.spec.ts
+compose.test.yaml
+scripts/verify_restore.sh
+docs/{AUTHENTICATION,SESSION_MANAGEMENT,PHASE_1_REPORT}.md
+docs/phase1-setup.png
+```
+
+Modified foundation files also include the root layout and stylesheet, Next.js and Playwright configuration, backend unit tests and the isolated lint command. Updated project guides include `README.md`, `CLAUDE.md`, and the architecture, security, database, API, roadmap, decisions and progress documents.
+
 ## Docker, migration and restoration
 
 The standard development bootstrap built and started the seven services. PostgreSQL persisted `0002_owner_auth` and pgvector 0.8.1, and Redis retained a temporary key across a restart. The API and dashboard publish loopback ports 8000 and 3000. PostgreSQL and Redis remain on the internal storage network. The primary setup status was still open after verification.
@@ -45,6 +73,18 @@ The isolated Compose project uses a unique project name, random credentials and 
 ```
 
 Dependency locking used `uv lock` in the Python image. Verification also included the standalone Next.js production build, live readiness and setup status probes, and a primary PostgreSQL and Redis restart. The original local database received the additive upgrade only. The destructive restore wrapper remains an explicit operator action.
+
+## Final verification results
+
+| Check | Result |
+| --- | --- |
+| pytest | 22 passed, including concurrent setup, insecure origins, CSRF, password and token storage, rate limiting, absolute and idle expiry, revocation, recovery, preferences and audit redaction |
+| Vitest | 7 passed across three files |
+| Playwright | 2 passed, including first-run setup, credentials, protected navigation, profile and settings persistence, password change, session revocation and live dashboard status |
+| Static checks | Ruff, ESLint, TypeScript route generation and type checking, and Prettier passed |
+| Isolated restore | Passed after the final test run, including migration and extension checks and representative data |
+
+The recovery test simulated the interactive password prompt and verified the real database update, session revocation and audit event. Pytest reported one upstream Starlette/AnyIO deprecation warning. The browser revocation assertion checks the revoked session directly to avoid racing against browser redirection.
 
 ## Startup and setup
 

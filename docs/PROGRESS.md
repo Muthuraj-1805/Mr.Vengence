@@ -26,4 +26,4 @@ The [Phase 0 report](PHASE_0_REPORT.md) tracks the evidence required for accepta
 - Added and rehearsed the owner migration on a disposable PostgreSQL instance.
 - Implemented bootstrap-authorized setup, Argon2id authentication, opaque sessions, profile, settings and audit data.
 - Added protected Next.js pages and a same-origin owner gateway.
-- The first isolated backend run passed 20 tests. The browser and restore verification and the complete final run are recorded in the Phase 1 report as they finish. [Phase 1 report](PHASE_1_REPORT.md)
+- Completed Phase 1 with 22 backend tests, seven frontend tests and two browser tests passing. Lint, TypeScript, formatting, migration consistency and isolated backup restoration passed. The development stack is running at `0002_owner_auth` and awaits first-run owner setup. [Phase 1 report](PHASE_1_REPORT.md)

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test.describe.configure({ mode: "serial" });
+
 const password = "initial test passphrase";
 const changed = "changed test passphrase";
 
@@ -53,8 +55,8 @@ test("owner setup, profile, settings, sessions and logout", async ({
   await expect(
     page.locator("li").filter({ hasText: "Other session" }),
   ).toHaveCount(0);
-  await other.reload();
-  await expect(other).toHaveURL(/\/login$/);
+  const revoked = await other.request.get("/api/owner/auth/me");
+  expect(revoked.status()).toBe(401);
   await other.close();
 
   await page.getByLabel("Current password").fill(password);
@@ -70,10 +72,11 @@ test("owner setup, profile, settings, sessions and logout", async ({
 });
 
 test("dashboard renders the live API payload", async ({ page }) => {
-  await page.request.post("/api/owner/auth/login", {
+  const login = await page.request.post("/api/owner/auth/login", {
     headers: { origin: process.env.PLAYWRIGHT_BASE_URL ?? "http://web:3000" },
     data: { username: "owner", password: "changed test passphrase" },
   });
+  expect(login.ok()).toBe(true);
   const response = page.waitForResponse(
     (result) => new URL(result.url()).pathname === "/api/status",
   );
